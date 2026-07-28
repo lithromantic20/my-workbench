@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#6c5ce7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="工作台">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<title>个人工作台</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --card: #1a1d27;
+    --card-hover: #222636;
+    --accent: #6c5ce7;
+    --accent-light: #a29bfe;
+    --green: #00b894;
+    --text: #dfe3ee;
+    --text-dim: #8892a8;
+    --border: #2a2e3d;
+    --danger: #e74c3c;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: -apple-system, "SF Pro SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 16px;
+    padding-top: max(16px, env(safe-area-inset-top));
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+    max-width: 680px;
+    margin: 0 auto;
+  }
+
+  /* ===== Header ===== */
+  .header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 24px; margin-top: 8px;
+  }
+  .header h1 { font-size: 22px; font-weight: 700; }
+  .date-badge {
+    font-size: 12px; color: var(--text-dim);
+    background: var(--card); padding: 6px 14px;
+    border-radius: 20px; border: 1px solid var(--border);
+  }
+
+  /* ===== Overview ===== */
+  .overview {
+    background: var(--card); border-radius: 20px;
+    padding: 28px 20px; text-align: center;
+    margin-bottom: 20px; border: 1px solid var(--border);
+  }
+  .ring-container { position: relative; width: 140px; height: 140px; margin: 0 auto 12px; }
+  .ring-svg { transform: rotate(-90deg); }
+  .ring-text {
+    position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%, -50%); text-align: center;
+  }
+  .ring-percent { font-size: 32px; font-weight: 800; }
+  .ring-label { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+  .overview-sub { font-size: 13px; color: var(--text-dim); }
+
+  /* ===== Task Cards ===== */
+  .task-card {
+    background: var(--card); border-radius: 18px;
+    padding: 22px; margin-bottom: 16px;
+    border: 1px solid var(--border); transition: border-color .2s;
+    position: relative;
+  }
+  .task-card:hover { border-color: var(--accent); }
+  .task-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .task-title-row { display: flex; align-items: center; gap: 10px; }
+  .task-icon {
+    width: 42px; height: 42px; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center; font-size: 22px;
+  }
+  .task-name { font-size: 16px; font-weight: 700; }
+  .task-target { font-size: 11px; color: var(--text-dim); }
+  .streak-badge {
+    font-size: 12px; padding: 5px 10px; border-radius: 14px;
+    background: rgba(255,159,67,.12); color: #ffb74d;
+    font-weight: 600; white-space: nowrap;
+  }
+  .task-actions {
+    position: absolute; top: 16px; right: 16px;
+    display: flex; gap: 6px; opacity: 0; transition: opacity .2s;
+  }
+  .task-card:hover .task-actions { opacity: 1; }
+  .icon-btn {
+    width: 28px; height: 28px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--bg);
+    color: var(--text-dim); font-size: 13px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .icon-btn:hover { color: var(--text); border-color: var(--accent); }
+
+  /* progress bar */
+  .progress-row { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .progress-bar { flex: 1; height: 8px; background: #2a2e3d; border-radius: 4px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 4px; transition: width .6s ease; }
+  .progress-time {
+    font-size: 13px; font-weight: 700; min-width: 70px;
+    text-align: right; font-variant-numeric: tabular-nums;
+  }
+
+  /* timer */
+  .timer-display {
+    font-size: 40px; font-weight: 800; text-align: center;
+    margin-bottom: 14px; font-variant-numeric: tabular-nums; letter-spacing: 2px;
+  }
+  .timer-display.active { color: var(--accent-light); }
+
+  /* buttons */
+  .btn-group { display: flex; gap: 10px; }
+  .btn {
+    flex: 1; padding: 11px; border: none; border-radius: 12px;
+    font-size: 14px; font-weight: 600; cursor: pointer;
+    transition: opacity .2s, transform .1s;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { opacity: .9; }
+  .btn-success { background: var(--green); color: #fff; }
+  .btn-ghost { background: #2a2e3d; color: var(--text); }
+  .btn-ghost:hover { background: #353a4d; }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+
+  /* ===== Add Task Button ===== */
+  .add-task-btn {
+    width: 100%; padding: 16px; border: 2px dashed var(--border);
+    background: transparent; color: var(--text-dim);
+    border-radius: 18px; font-size: 15px; font-weight: 600;
+    cursor: pointer; transition: all .2s; margin-bottom: 16px;
+  }
+  .add-task-btn:hover { border-color: var(--accent); color: var(--accent-light); }
+
+  /* ===== Weekly Calendar ===== */
+  .weekly {
+    background: var(--card); border-radius: 18px;
+    padding: 22px; border: 1px solid var(--border);
+  }
+  .weekly-title { font-size: 15px; font-weight: 700; margin-bottom: 16px; }
+  .week-grid { display: flex; justify-content: space-between; gap: 6px; }
+  .day-cell {
+    flex: 1; text-align: center; padding: 10px 4px;
+    border-radius: 12px; background: #222636; font-size: 11px;
+    min-height: 60px;
+  }
+  .day-cell .dow { color: var(--text-dim); margin-bottom: 6px; }
+  .day-cell .dots { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #3a3f52; }
+  .day-cell.today { background: var(--accent); }
+  .day-cell.today .dow, .day-cell.today .date-num { color: #fff; font-weight: 700; }
+
+  /* ===== Modal ===== */
+  .modal-overlay {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0,0,0,.6); z-index: 1000;
+    display: none; align-items: flex-end; justify-content: center;
+  }
+  .modal-overlay.show { display: flex; }
+  .modal {
+    background: var(--card); border-radius: 24px 24px 0 0;
+    width: 100%; max-width: 680px; padding: 28px 20px;
+    max-height: 85vh; overflow-y: auto;
+    animation: slideUp .3s ease;
+    padding-bottom: max(28px, env(safe-area-inset-bottom));
+  }
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  .modal h2 { font-size: 20px; margin-bottom: 20px; text-align: center; }
+  .form-group { margin-bottom: 18px; }
+  .form-group label { display: block; font-size: 13px; color: var(--text-dim); margin-bottom: 8px; }
+  .form-input {
+    width: 100%; padding: 12px 14px; background: var(--bg);
+    border: 1px solid var(--border); border-radius: 12px;
+    color: var(--text); font-size: 15px; outline: none;
+  }
+  .form-input:focus { border-color: var(--accent); }
+
+  /* icon picker */
+  .icon-picker { display: flex; flex-wrap: wrap; gap: 8px; }
+  .icon-option {
+    width: 48px; height: 48px; border-radius: 12px;
+    border: 2px solid var(--border); background: var(--bg);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px; cursor: pointer; transition: all .15s;
+  }
+  .icon-option.selected { border-color: var(--accent); background: rgba(108,92,231,.15); }
+  .icon-option:hover { border-color: var(--accent-light); }
+
+  /* color picker */
+  .color-picker { display: flex; gap: 10px; flex-wrap: wrap; }
+  .color-option {
+    width: 36px; height: 36px; border-radius: 10px;
+    cursor: pointer; border: 3px solid transparent;
+    transition: all .15s;
+  }
+  .color-option.selected { border-color: #fff; }
+
+  /* duration selector */
+  .duration-options { display: flex; gap: 8px; flex-wrap: wrap; }
+  .duration-option {
+    padding: 8px 16px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--bg);
+    color: var(--text); font-size: 14px; cursor: pointer;
+    transition: all .15s;
+  }
+  .duration-option.selected { border-color: var(--accent); background: rgba(108,92,231,.15); color: var(--accent-light); }
+  .duration-custom { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+  .duration-custom input { width: 80px; }
+
+  .modal-actions { display: flex; gap: 10px; margin-top: 24px; }
+
+  /* ===== Footer ===== */
+  .footer {
+    text-align: center; color: var(--text-dim); font-size: 11px;
+    margin-top: 24px; padding-bottom: 20px;
+  }
+  .footer button {
+    background: none; border: 1px solid var(--border);
+    color: var(--text-dim); padding: 6px 16px; border-radius: 8px;
+    font-size: 11px; cursor: pointer; margin-top: 8px;
+  }
+
+  /* ===== Install Banner ===== */
+  .install-banner {
+    position: fixed; bottom: -120px; left: 50%; transform: translateX(-50%);
+    width: calc(100% - 32px); max-width: 400px;
+    background: var(--card); border: 1px solid var(--accent);
+    border-radius: 18px; padding: 18px 20px;
+    box-shadow: 0 -4px 30px rgba(108,92,231,.3);
+    transition: bottom .4s cubic-bezier(.22,1,.36,1); z-index: 999;
+  }
+  .install-banner.show { bottom: 16px; }
+  .install-banner h3 { font-size: 16px; margin-bottom: 4px; }
+  .install-banner p { font-size: 13px; color: var(--text-dim); margin-bottom: 14px; }
+  .install-btns { display: flex; gap: 10px; }
+  .install-btns .btn { padding: 10px; font-size: 13px; }
+
+  /* ===== Task color themes (dynamic) ===== */
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🚀 个人工作台</h1>
+  <div class="date-badge" id="dateBadge"></div>
+</div>
+
+<!-- 今日概览 -->
+<div class="overview">
+  <div class="ring-container">
+    <svg class="ring-svg" width="140" height="140">
+      <circle cx="70" cy="70" r="60" fill="none" stroke="#2a2e3d" stroke-width="10"/>
+      <circle id="ringFill" cx="70" cy="70" r="60" fill="none" stroke="url(#grad)" stroke-width="10"
+              stroke-linecap="round" stroke-dasharray="377" stroke-dashoffset="377"
+              style="transition: stroke-dashoffset .8s ease;"/>
+      <defs>
+        <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#6c5ce7"/>
+          <stop offset="50%" stop-color="#00b894"/>
+          <stop offset="100%" stop-color="#fd79a8"/>
+        </linearGradient>
+      </defs>
+    </svg>
+    <div class="ring-text">
+      <div class="ring-percent" id="ringPercent">0%</div>
+      <div class="ring-label">今日完成</div>
+    </div>
+  </div>
+  <div class="overview-sub" id="overviewSub">加油，开始今天的任务吧！💪</div>
+</div>
+
+<!-- 任务列表（动态渲染） -->
+<div id="taskList"></div>
+
+<!-- 添加任务按钮 -->
+<button class="add-task-btn" onclick="openTaskModal()">＋ 添加新任务</button>
+
+<!-- 本周日历 -->
+<div class="weekly">
+  <div class="weekly-title">📅 本周打卡</div>
+  <div class="week-grid" id="weekGrid"></div>
+</div>
+
+<div class="footer">
+  <p>数据自动保存到本地浏览器</p>
+  <button onclick="resetAll()">重置所有数据</button>
+</div>
+
+<!-- 安装引导弹窗 -->
+<div class="install-banner" id="installBanner">
+  <h3>📱 安装到桌面</h3>
+  <p>把工作台添加到主屏幕，像 App 一样全屏使用</p>
+  <div class="install-btns">
+    <button class="btn btn-primary" onclick="installApp()">⬇ 安装</button>
+    <button class="btn btn-ghost" onclick="dismissInstall()">稍后</button>
+  </div>
+</div>
+
+<!-- 任务编辑弹窗 -->
+<div class="modal-overlay" id="taskModal">
+  <div class="modal">
+    <h2 id="modalTitle">添加新任务</h2>
+    <div class="form-group">
+      <label>任务名称</label>
+      <input type="text" class="form-input" id="taskNameInput" placeholder="如：背单词、冥想、写作..." maxlength="20">
+    </div>
+    <div class="form-group">
+      <label>选择图标</label>
+      <div class="icon-picker" id="iconPicker"></div>
+    </div>
+    <div class="form-group">
+      <label>选择颜色</label>
+      <div class="color-picker" id="colorPicker"></div>
+    </div>
+    <div class="form-group">
+      <label>目标时长</label>
+      <div class="duration-options" id="durationOptions"></div>
+      <div class="duration-custom">
+        <span style="font-size:13px;color:var(--text-dim)">自定义：</span>
+        <input type="number" class="form-input duration-custom-input" id="customMinutes" placeholder="分钟" min="1" max="600" style="flex:1">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeTaskModal()">取消</button>
+      <button class="btn btn-danger" id="deleteTaskBtn" onclick="deleteCurrentTask()" style="display:none">删除</button>
+      <button class="btn btn-primary" onclick="saveTask()">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== Preset data =====
+const ICONS = ['💪','📖','🧘','🏃','✍️','🎯','💻','🎨','🎸','🧩','☕','🌱','📝','🧠','⏰','💧','🍎','🛌','🦷','🧹'];
+const COLORS = [
+  { name: '粉',  main: '#fd79a8', light: '#fd79a8' },
+  { name: '紫',  main: '#6c5ce7', light: '#a29bfe' },
+  { name: '青',  main: '#00cec9', light: '#00cec9' },
+  { name: '绿',  main: '#00b894', light: '#55efc4' },
+  { name: '橙',  main: '#e17055', light: '#fab1a0' },
+  { name: '黄',  main: '#fdcb6e', light: '#ffeaa7' },
+  { name: '蓝',  main: '#0984e3', light: '#74b9ff' },
+  { name: '红',  main: '#e74c3c', light: '#ff7675' },
+];
+const DURATIONS = [5, 10, 15, 20, 30, 45, 60, 90, 120];
+
+// ===== State =====
+let state = loadState();
+let timers = {};
+let editingTaskId = null;
+let modalSelections = { icon: '💪', color: 1, duration: 30 };
+
+// ===== Storage =====
+function loadState() {
+  try {
+    const raw = localStorage.getItem('workbench_v2');
+    if (raw) return JSON.parse(raw);
+  } catch(e) {}
+  // Default: two preset tasks
+  return {
+    version: 2,
+    date: todayStr(),
+    tasks: [
+      { id: 'fitness', name: '每日健身', icon: '💪', colorIdx: 0, targetMin: 60 },
+      { id: 'read',    name: '每日阅读', icon: '📖', colorIdx: 1, targetMin: 30 },
+    ],
+    progress: {},   // { taskId: { elapsed: 0, done: false } }  — today's
+    history: {},    // { '2026-07-29': { taskId: true } }
+  };
+}
+
+function saveState() { localStorage.setItem('workbench_v2', JSON.stringify(state)); }
+
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+function genId() { return 'task_' + Date.now() + '_' + Math.random().toString(36).slice(2,6); }
+
+function getTaskProgress(taskId) {
+  if (!state.progress[taskId]) state.progress[taskId] = { elapsed: 0, done: false };
+  return state.progress[taskId];
+}
+
+// ===== New day check =====
+function checkNewDay() {
+  const t = todayStr();
+  if (state.date !== t) {
+    // Archive yesterday's completions
+    state.tasks.forEach(task => {
+      const p = state.progress[task.id];
+      if (p && p.done) {
+        if (!state.history[state.date]) state.history[state.date] = {};
+        state.history[state.date][task.id] = true;
+      }
+    });
+    state.date = t;
+    state.progress = {};
+    saveState();
+    renderAll();
+  }
+}
+
+// ===== Streak =====
+function getStreak(taskId) {
+  let streak = 0;
+  const d = new Date();
+  const p = getTaskProgress(taskId);
+  if (p.done) { streak = 1; d.setDate(d.getDate() - 1); }
+  while (true) {
+    const ds = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    if (state.history[ds] && state.history[ds][taskId]) { streak++; d.setDate(d.getDate() - 1); }
+    else break;
+  }
+  return streak;
+}
+
+// ===== Timer =====
+function toggleTimer(taskId) {
+  const task = state.tasks.find(t => t.id === taskId);
+  if (!task) return;
+  const p = getTaskProgress(taskId);
+  if (p.done) return;
+
+  if (timers[taskId]) {
+    clearInterval(timers[taskId]); timers[taskId] = null;
+    updateTaskCard(taskId);
+  } else {
+    timers[taskId] = setInterval(() => {
+      p.elapsed++;
+      saveState();
+      updateTaskCard(taskId);
+      if (p.elapsed >= task.targetMin * 60) completeTask(taskId);
+    }, 1000);
+    updateTaskCard(taskId);
+  }
+}
+
+function manualDone(taskId) {
+  const task = state.tasks.find(t => t.id === taskId);
+  if (!task) return;
+  const p = getTaskProgress(taskId);
+  if (p.done) return;
+  if (p.elapsed < task.targetMin * 60) p.elapsed = task.targetMin * 60;
+  completeTask(taskId);
+}
+
+function completeTask(taskId) {
+  if (timers[taskId]) { clearInterval(timers[taskId]); timers[taskId] = null; }
+  const p = getTaskProgress(taskId);
+  p.done = true;
+  saveState();
+  updateTaskCard(taskId);
+  updateOverview();
+  updateWeekly();
+}
+
+// ===== UI helpers =====
+function formatTime(sec) {
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+
+function colorFor(task) {
+  return COLORS[task.colorIdx] || COLORS[0];
+}
+
+// ===== Render task cards =====
+function renderTaskList() {
+  const container = document.getElementById('taskList');
+  container.innerHTML = '';
+  state.tasks.forEach(task => {
+    const col = colorFor(task);
+    const p = getTaskProgress(task.id);
+    const pct = Math.min(100, (p.elapsed / (task.targetMin * 60)) * 100);
+    const doneMin = Math.floor(p.elapsed / 60);
+
+    const card = document.createElement('div');
+    card.className = 'task-card';
+    card.id = `card_${task.id}`;
+    card.innerHTML = `
+      <div class="task-actions">
+        <button class="icon-btn" onclick="event.stopPropagation();editTask('${task.id}')" title="编辑">✏️</button>
+      </div>
+      <div class="task-header">
+        <div class="task-title-row">
+          <div class="task-icon" style="background:${col.main}22">${task.icon}</div>
+          <div>
+            <div class="task-name">${task.name}</div>
+            <div class="task-target">目标：${task.targetMin} 分钟</div>
+          </div>
+        </div>
+        <div class="streak-badge" id="streak_${task.id}">🔥 ${getStreak(task.id)} 天</div>
+      </div>
+      <div class="timer-display" id="timer_${task.id}">${formatTime(p.elapsed)}</div>
+      <div class="progress-row">
+        <div class="progress-bar">
+          <div class="progress-fill" id="fill_${task.id}" style="width:${pct}%;background:linear-gradient(90deg, ${col.main}, ${col.light})"></div>
+        </div>
+        <div class="progress-time" id="time_${task.id}">${doneMin}/${task.targetMin}min</div>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-primary" id="start_${task.id}" onclick="toggleTimer('${task.id}')">${p.elapsed > 0 && !p.done ? '▶ 继续' : '▶ 开始计时'}</button>
+        <button class="btn btn-success" id="done_${task.id}" onclick="manualDone('${task.id}')">✓ 完成</button>
+      </div>
+    `;
+    container.appendChild(card);
+    updateTaskCard(task.id);
+  });
+}
+
+function updateTaskCard(taskId) {
+  const task = state.tasks.find(t => t.id === taskId);
+  if (!task) return;
+  const p = getTaskProgress(taskId);
+  const col = colorFor(task);
+
+  const timerEl = document.getElementById(`timer_${taskId}`);
+  if (timerEl) {
+    timerEl.textContent = formatTime(p.elapsed);
+    timerEl.classList.toggle('active', !!timers[taskId]);
+  }
+
+  const pct = Math.min(100, (p.elapsed / (task.targetMin * 60)) * 100);
+  const fillEl = document.getElementById(`fill_${taskId}`);
+  if (fillEl) fillEl.style.width = pct + '%';
+
+  const doneMin = Math.floor(p.elapsed / 60);
+  const timeEl = document.getElementById(`time_${taskId}`);
+  if (timeEl) timeEl.textContent = `${doneMin}/${task.targetMin}min`;
+
+  const streakEl = document.getElementById(`streak_${taskId}`);
+  if (streakEl) streakEl.textContent = `🔥 ${getStreak(taskId)} 天`;
+
+  const startBtn = document.getElementById(`start_${taskId}`);
+  const doneBtn = document.getElementById(`done_${taskId}`);
+  if (startBtn && doneBtn) {
+    if (p.done) {
+      startBtn.textContent = '✓ 已完成'; startBtn.disabled = true; doneBtn.disabled = true;
+      timerEl && timerEl.classList.remove('active');
+    } else {
+      startBtn.disabled = false; doneBtn.disabled = false;
+      if (!timers[taskId]) startBtn.textContent = p.elapsed > 0 ? '▶ 继续' : '▶ 开始计时';
+      else startBtn.textContent = '⏸ 暂停';
+    }
+  }
+}
+
+// ===== Overview =====
+function updateOverview() {
+  if (state.tasks.length === 0) {
+    document.getElementById('ringPercent').textContent = '—';
+    document.getElementById('ringFill').style.strokeDashoffset = 377;
+    document.getElementById('overviewSub').textContent = '点击下方添加你的第一个任务吧！👆';
+    return;
+  }
+  let totalProgress = 0;
+  let doneCount = 0;
+  state.tasks.forEach(task => {
+    const p = getTaskProgress(task.id);
+    const prog = Math.min(1, p.elapsed / (task.targetMin * 60));
+    totalProgress += p.done ? 1 : prog;
+    if (p.done) doneCount++;
+  });
+  const overall = totalProgress / state.tasks.length;
+  const pct = Math.round(overall * 100);
+  document.getElementById('ringPercent').textContent = pct + '%';
+
+  const circumference = 2 * Math.PI * 60;
+  document.getElementById('ringFill').style.strokeDashoffset = circumference * (1 - overall);
+
+  let msg = '加油，开始今天的任务吧！💪';
+  if (doneCount === state.tasks.length) msg = '🎉 今日全部完成，太棒了！';
+  else if (doneCount > 0) msg = `👍 已完成 ${doneCount}/${state.tasks.length} 项，继续加油！`;
+  else if (overall > 0) msg = '🔥 正在进行中，保持节奏！';
+  document.getElementById('overviewSub').textContent = msg;
+}
+
+// ===== Weekly calendar =====
+function updateWeekly() {
+  const grid = document.getElementById('weekGrid');
+  grid.innerHTML = '';
+  const today = new Date();
+  const dayOfWeek = today.getDay() || 7;
+  const monday = new Date(today);
+  monday.setDate(today.getDate() - dayOfWeek + 1);
+  const dows = ['一','二','三','四','五','六','日'];
+
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    const ds = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    const isToday = ds === todayStr();
+
+    const cell = document.createElement('div');
+    cell.className = 'day-cell' + (isToday ? ' today' : '');
+
+    let dotsHTML = '';
+    state.tasks.forEach(task => {
+      const hist = state.history[ds] || {};
+      const isDone = hist[task.id] || (isToday && getTaskProgress(task.id).done);
+      const col = colorFor(task);
+      dotsHTML += `<span class="dot" style="${isDone ? `background:${col.main}` : ''}"></span>`;
+    });
+
+    cell.innerHTML = `
+      <div class="dow">${dows[i]}</div>
+      <div class="date-num">${d.getDate()}</div>
+      <div class="dots">${dotsHTML}</div>
+    `;
+    grid.appendChild(cell);
+  }
+}
+
+// ===== Date badge =====
+function updateDateBadge() {
+  const d = new Date();
+  const weeks = ['日','一','二','三','四','五','六'];
+  document.getElementById('dateBadge').textContent = `${d.getMonth()+1}月${d.getDate()}日 周${weeks[d.getDay()]}`;
+}
+
+// ===== Task Modal =====
+function openTaskModal(taskId) {
+  editingTaskId = taskId || null;
+  const modal = document.getElementById('taskModal');
+  const titleEl = document.getElementById('modalTitle');
+  const deleteBtn = document.getElementById('deleteTaskBtn');
+
+  if (taskId) {
+    const task = state.tasks.find(t => t.id === taskId);
+    titleEl.textContent = '编辑任务';
+    document.getElementById('taskNameInput').value = task.name;
+    modalSelections = { icon: task.icon, color: task.colorIdx, duration: task.targetMin };
+    deleteBtn.style.display = '';
+  } else {
+    titleEl.textContent = '添加新任务';
+    document.getElementById('taskNameInput').value = '';
+    modalSelections = { icon: ICONS[0], color: 1, duration: 30 };
+    deleteBtn.style.display = 'none';
+  }
+
+  renderIconPicker();
+  renderColorPicker();
+  renderDurationOptions();
+  document.getElementById('customMinutes').value = modalSelections.duration;
+
+  modal.classList.add('show');
+  setTimeout(() => document.getElementById('taskNameInput').focus(), 300);
+}
+
+function closeTaskModal() {
+  document.getElementById('taskModal').classList.remove('show');
+  editingTaskId = null;
+}
+
+function renderIconPicker() {
+  const picker = document.getElementById('iconPicker');
+  picker.innerHTML = '';
+  ICONS.forEach(icon => {
+    const opt = document.createElement('div');
+    opt.className = 'icon-option' + (icon === modalSelections.icon ? ' selected' : '');
+    opt.textContent = icon;
+    opt.onclick = () => { modalSelections.icon = icon; renderIconPicker(); };
+    picker.appendChild(opt);
+  });
+}
+
+function renderColorPicker() {
+  const picker = document.getElementById('colorPicker');
+  picker.innerHTML = '';
+  COLORS.forEach((col, idx) => {
+    const opt = document.createElement('div');
+    opt.className = 'color-option' + (idx === modalSelections.color ? ' selected' : '');
+    opt.style.background = `linear-gradient(135deg, ${col.main}, ${col.light})`;
+    opt.onclick = () => { modalSelections.color = idx; renderColorPicker(); };
+    picker.appendChild(opt);
+  });
+}
+
+function renderDurationOptions() {
+  const container = document.getElementById('durationOptions');
+  container.innerHTML = '';
+  DURATIONS.forEach(dur => {
+    const opt = document.createElement('div');
+    opt.className = 'duration-option' + (dur === modalSelections.duration ? ' selected' : '');
+    opt.textContent = dur + ' 分钟';
+    opt.onclick = () => { modalSelections.duration = dur; renderDurationOptions(); document.getElementById('customMinutes').value = dur; };
+    container.appendChild(opt);
+  });
+}
+
+function saveTask() {
+  const name = document.getElementById('taskNameInput').value.trim();
+  if (!name) { alert('请输入任务名称'); return; }
+
+  const customVal = parseInt(document.getElementById('customMinutes').value);
+  if (customVal && customVal > 0) modalSelections.duration = customVal;
+  if (modalSelections.duration < 1) { alert('目标时长至少 1 分钟'); return; }
+
+  if (editingTaskId) {
+    const task = state.tasks.find(t => t.id === editingTaskId);
+    task.name = name; task.icon = modalSelections.icon;
+    task.colorIdx = modalSelections.color; task.targetMin = modalSelections.duration;
+  } else {
+    const newTask = {
+      id: genId(), name, icon: modalSelections.icon,
+      colorIdx: modalSelections.color, targetMin: modalSelections.duration,
+    };
+    state.tasks.push(newTask);
+    state.progress[newTask.id] = { elapsed: 0, done: false };
+  }
+
+  saveState();
+  closeTaskModal();
+  renderAll();
+}
+
+function deleteCurrentTask() {
+  if (!editingTaskId) return;
+  const task = state.tasks.find(t => t.id === editingTaskId);
+  if (!task) return;
+  if (!confirm(`确定删除「${task.name}」吗？\n\n删除后该任务的历史打卡记录也会清除。`)) return;
+
+  if (timers[editingTaskId]) { clearInterval(timers[editingTaskId]); delete timers[editingTaskId]; }
+  state.tasks = state.tasks.filter(t => t.id !== editingTaskId);
+  delete state.progress[editingTaskId];
+  // Clean history
+  Object.keys(state.history).forEach(ds => { delete state.history[ds][editingTaskId]; });
+
+  saveState();
+  closeTaskModal();
+  renderAll();
+}
+
+// ===== Reset =====
+function resetAll() {
+  if (!confirm('确定要重置所有数据吗？\n\n这会清空所有任务和打卡记录，恢复默认设置。')) return;
+  localStorage.removeItem('workbench_v2');
+  state = loadState();
+  Object.keys(timers).forEach(k => { clearInterval(timers[k]); delete timers[k]; });
+  renderAll();
+}
+
+// ===== Init =====
+function renderAll() {
+  updateDateBadge();
+  renderTaskList();
+  updateOverview();
+  updateWeekly();
+}
+
+checkNewDay();
+renderAll();
+
+// Save on unload
+window.addEventListener('beforeunload', () => {
+  Object.keys(timers).forEach(k => clearInterval(timers[k]));
+  saveState();
+});
+
+// Periodic new-day check
+setInterval(checkNewDay, 60000);
+
+// ===== PWA Install =====
+let deferredPrompt = null;
+
+if ('serviceWorker' in navigator) {
+  const swCode = `
+    const CACHE = 'workbench-v2';
+    const ASSETS = ['./index.html', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+    self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).catch(()=>{})); self.skipWaiting(); });
+    self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
+    self.addEventListener('fetch', e => {
+      if (e.request.method !== 'GET') return;
+      e.respondWith(caches.match(e.request).then(cached => {
+        const fp = fetch(e.request).then(nr => { if (nr && nr.status === 200) { const c = nr.clone(); caches.open(CACHE).then(c2 => c2.put(e.request, c)); } return nr; }).catch(() => cached);
+        return cached || fp;
+      }));
+    });
+  `;
+  const blob = new Blob([swCode], { type: 'application/javascript' });
+  navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(() => {});
+}
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault(); deferredPrompt = e;
+  setTimeout(() => {
+    if (deferredPrompt && !localStorage.getItem('install_dismissed'))
+      document.getElementById('installBanner').classList.add('show');
+  }, 2000);
+});
+
+function installApp() {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(r => { if (r.outcome === 'accepted') document.getElementById('installBanner').classList.remove('show'); deferredPrompt = null; });
+  } else { showIOSInstructions(); }
+}
+
+function dismissInstall() {
+  document.getElementById('installBanner').classList.remove('show');
+  localStorage.setItem('install_dismissed', '1');
+}
+
+function showIOSInstructions() {
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+  const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+  if (isStandalone) { alert('你已经在使用 App 模式了！'); return; }
+  if (isIOS) {
+    alert('安装方法：\n\n1. 点击 Safari 底部的「分享」按钮 📤\n2. 选择「添加到主屏幕」➕\n3. 点击「添加」即可\n\n之后桌面会出现工作台图标，点开就是全屏 App ✅');
+  } else {
+    alert('安装方法：\n\nChrome/Edge：点击地址栏右侧的「安装」图标 📲\n或菜单 → 「安装此应用」\n\n安装后桌面会生成快捷方式，点开即全屏使用 ✅');
+  }
+}
+
+if (window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches) {
+  document.getElementById('installBanner').style.display = 'none';
+}
+</script>
+</body>
+</html>
