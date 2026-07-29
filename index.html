@@ -230,6 +230,53 @@
     font-size: 11px; cursor: pointer; margin-top: 8px;
   }
 
+  /* ===== Hotspot Card ===== */
+  .hotspot-card {
+    background: var(--card); border-radius: 18px;
+    padding: 22px; margin-bottom: 16px;
+    border: 1px solid var(--border);
+  }
+  .hotspot-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .hotspot-title-row { display: flex; align-items: center; gap: 10px; }
+  .hotspot-icon { font-size: 22px; }
+  .hotspot-name { font-size: 16px; font-weight: 700; }
+  .hotspot-date { font-size: 11px; color: var(--text-dim); }
+  .hotspot-list { display: flex; flex-direction: column; gap: 10px; }
+  .hotspot-item {
+    padding: 12px 14px; background: var(--bg);
+    border-radius: 12px; border: 1px solid var(--border);
+    transition: border-color .15s;
+  }
+  .hotspot-item:hover { border-color: var(--accent); }
+  .hotspot-item-title {
+    font-size: 14px; font-weight: 700; margin-bottom: 4px;
+  }
+  .hotspot-item-meta {
+    font-size: 11px; color: var(--text-dim);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .hotspot-tag {
+    display: inline-block; padding: 2px 8px; border-radius: 6px;
+    font-size: 10px; font-weight: 600;
+  }
+  .tag-trending { background: rgba(253,121,168,.15); color: #fd79a8; }
+  .tag-evergreen { background: rgba(0,184,148,.15); color: #00b894; }
+  .tag-template { background: rgba(108,92,231,.15); color: #a29bfe; }
+  .tag-hot { background: rgba(225,112,85,.15); color: #e17055; }
+  .hotspot-category-tabs {
+    display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap;
+  }
+  .hotspot-tab {
+    padding: 6px 14px; border-radius: 20px;
+    border: 1px solid var(--border); background: var(--bg);
+    color: var(--text-dim); font-size: 12px; cursor: pointer;
+    transition: all .15s;
+  }
+  .hotspot-tab.active { border-color: var(--accent); color: var(--accent-light); background: rgba(108,92,231,.1); }
+
   /* ===== Install Banner ===== */
   .install-banner {
     position: fixed; bottom: -120px; left: 50%; transform: translateX(-50%);
@@ -284,6 +331,22 @@
 
 <!-- 添加任务按钮 -->
 <button class="add-task-btn" onclick="openTaskModal()">＋ 添加新任务</button>
+
+<!-- 今日热点选题 -->
+<div class="hotspot-card">
+  <div class="hotspot-header">
+    <div class="hotspot-title-row">
+      <span class="hotspot-icon">🔥</span>
+      <div>
+        <div class="hotspot-name">今日热点选题</div>
+        <div class="hotspot-date" id="hotspotDate"></div>
+      </div>
+    </div>
+    <button class="icon-btn" onclick="refreshHotspots()" title="换一批" style="position:static;opacity:1">🔄</button>
+  </div>
+  <div class="hotspot-list" id="hotspotList"></div>
+  <div class="hotspot-category-tabs" id="hotspotTabs"></div>
+</div>
 
 <!-- 本周日历 -->
 <div class="weekly">
@@ -751,10 +814,132 @@ function resetAll() {
   renderAll();
 }
 
+// ===== Hotspot Topics =====
+const HOTSPOT_DB = {
+  trending: [
+    { title: '「30岁裸辞做自媒体，月入5万」这类选题为什么一直火？', tag: 'trending', tagLabel: '趋势' },
+    { title: 'AI 写作工具横评：2024年自媒体人必备的5个工具', tag: 'trending', tagLabel: '趋势' },
+    { title: '小红书「普通人逆袭」爆款公式拆解：3个核心要素', tag: 'trending', tagLabel: '趋势' },
+    { title: '情绪价值成为流量密码：为什么「治愈系」内容持续爆火', tag: 'trending', tagLabel: '趋势' },
+    { title: '抖音「素人改造」类视频为什么每条都能10万+？', tag: 'trending', tagLabel: '趋势' },
+    { title: '副业刚需：2024年最值得做的5个自媒体赛道', tag: 'trending', tagLabel: '趋势' },
+    { title: '从董宇辉到李佳琦：个人IP的打造密码', tag: 'trending', tagLabel: '趋势' },
+    { title: '短视频「黄金3秒」开头公式：7种让用户停下来的方法', tag: 'trending', tagLabel: '趋势' },
+    { title: '公众号重回红利期？微信生态最新变化解读', tag: 'trending', tagLabel: '趋势' },
+    { title: '「县城中产」成为消费新力量，哪些选题能抓住这个群体？', tag: 'trending', tagLabel: '趋势' },
+  ],
+  templates: [
+    { title: '标题模板：我用【方法】+【时间】，实现了【结果】', tag: 'template', tagLabel: '模板' },
+    { title: '标题模板：【数字】个【领域】技巧，第【数字】个太实用了', tag: 'template', tagLabel: '模板' },
+    { title: '标题模板：别再【错误做法】了，真正的高手都这样【正确做法】', tag: 'template', tagLabel: '模板' },
+    { title: '标题模板：月薪3000和月薪3万的【职业】，差距就在这【数字】点', tag: 'template', tagLabel: '模板' },
+    { title: '标题模板：坚持【习惯】【数字】天，我发生了这些变化', tag: 'template', tagLabel: '模板' },
+    { title: '开头模板：「你有没有想过…」引发好奇的开篇公式', tag: 'template', tagLabel: '模板' },
+    { title: '结尾模板：「如果觉得有用，请转发给需要的人」互动引导', tag: 'template', tagLabel: '模板' },
+    { title: '结构模板：痛点挖掘→案例佐证→解决方案→行动号召', tag: 'template', tagLabel: '模板' },
+  ],
+  evergreen: [
+    { title: '职场人必备：高效时间管理的7个技巧', tag: 'evergreen', tagLabel: '常青' },
+    { title: '读书笔记怎么写才有价值？分享我的5步笔记法', tag: 'evergreen', tagLabel: '常青' },
+    { title: '从0到1做小红书：新手避坑指南（真实经验）', tag: 'evergreen', tagLabel: '常青' },
+    { title: '普通人如何找到自己的自媒体定位？用这3个问题搞定', tag: 'evergreen', tagLabel: '常青' },
+    { title: '爆款封面图设计指南：7种风格一学就会', tag: 'evergreen', tagLabel: '常青' },
+    { title: '写作没有灵感怎么办？试试这5个灵感收集方法', tag: 'evergreen', tagLabel: '常青' },
+    { title: '粉丝增长慢？可能是这3个环节出了问题', tag: 'evergreen', tagLabel: '常青' },
+    { title: '自媒体账号冷启动的完整流程（附时间表）', tag: 'evergreen', tagLabel: '常青' },
+  ],
+  hot: [
+    { title: '今日热点：用【热点事件】视角切入你的领域', tag: 'hot', tagLabel: '热点' },
+    { title: '蹭热点指南：如何在热点事件中找到自己的切入角度', tag: 'hot', tagLabel: '热点' },
+    { title: '热点+干货组合：用热点吸引流量，用干货留住粉丝', tag: 'hot', tagLabel: '热点' },
+    { title: '每周热点日历：提前规划下周可以追的热点事件', tag: 'hot', tagLabel: '热点' },
+    { title: '热点复盘：上周爆款文章背后的选题逻辑', tag: 'hot', tagLabel: '热点' },
+  ]
+};
+
+let currentHotspotCategory = 'trending';
+
+function shuffleArray(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function getDailySeed() {
+  const d = new Date();
+  return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+}
+
+function seededShuffle(arr, seed) {
+  const a = [...arr];
+  let s = seed;
+  for (let i = a.length - 1; i > 0; i--) {
+    s = (s * 16807 + 0) % 2147483647;
+    const j = s % (i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function getHotspots(category) {
+  const items = HOTSPOT_DB[category] || HOTSPOT_DB.trending;
+  const seed = getDailySeed() + category.length * 100;
+  return seededShuffle(items, seed).slice(0, 4);
+}
+
+function renderHotspots(category) {
+  currentHotspotCategory = category || currentHotspotCategory;
+  const list = document.getElementById('hotspotList');
+  const items = getHotspots(currentHotspotCategory);
+  
+  const tagClassMap = {
+    trending: 'tag-trending', template: 'tag-template',
+    evergreen: 'tag-evergreen', hot: 'tag-hot'
+  };
+
+  list.innerHTML = items.map((item, i) => `
+    <div class="hotspot-item">
+      <div class="hotspot-item-title">${i+1}. ${item.title}</div>
+      <div class="hotspot-item-meta">
+        <span class="hotspot-tag ${tagClassMap[item.tag] || ''}">${item.tagLabel}</span>
+      </div>
+    </div>
+  `).join('');
+
+  // Update tabs
+  const tabs = document.getElementById('hotspotTabs');
+  const categories = [
+    { key: 'trending', label: '🔥 趋势选题' },
+    { key: 'templates', label: '📋 标题模板' },
+    { key: 'evergreen', label: '🌿 常青内容' },
+    { key: 'hot', label: '⚡ 热点角度' },
+  ];
+  tabs.innerHTML = categories.map(c => `
+    <span class="hotspot-tab ${c.key === currentHotspotCategory ? 'active' : ''}" onclick="renderHotspots('${c.key}')">${c.label}</span>
+  `).join('');
+
+  // Date
+  const d = new Date();
+  document.getElementById('hotspotDate').textContent = 
+    `${d.getMonth()+1}月${d.getDate()}日 · 每日精选`;
+}
+
+function refreshHotspots() {
+  // Override daily seed with random to get fresh content
+  const origSeed = getDailySeed;
+  getDailySeed = () => Math.floor(Math.random() * 100000);
+  renderHotspots(currentHotspotCategory);
+  getDailySeed = origSeed;
+}
+
 // ===== Init =====
 function renderAll() {
   updateDateBadge();
   renderTaskList();
+  renderHotspots();
   updateOverview();
   updateWeekly();
 }
